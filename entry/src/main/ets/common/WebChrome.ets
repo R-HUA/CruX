@@ -292,19 +292,31 @@ export const GROK_LAYOUT_SCRIPT: string = `(function(active){
   if(!window.otNative||!window.otNative.onGrokLayout)return;
   var path=location.pathname.replace(/\\/$/,'').toLowerCase();
   if(!active||(path!=='/grok'&&!/^\\/i\\/grok(?:\\/|$)/.test(path))){window.__otGrokLayout='';return;}
-  var editors=document.querySelectorAll('main[role="main"] textarea,main[role="main"] [contenteditable="true"][role="textbox"]');
+  var editors=document.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');
   var bottom=-1;
   for(var i=0;i<editors.length;i++){
     var editor=editors[i];
     if(editor.closest('article,header,nav,[role="dialog"],[role="menu"],[aria-hidden="true"],[hidden]'))continue;
     var rect=editor.getBoundingClientRect();
     if(rect.width<=0||rect.height<=0||rect.bottom<=0||rect.top>=window.innerHeight)continue;
-    bottom=Math.max(bottom,rect.bottom);
-    var form=editor.closest('form')||editor.parentElement;
-    var controls=form?form.querySelectorAll('button,[role="button"]'):[];
+    // 发送按钮和文字可能都在圆角框内侧，以整个输入组件的外边缘为准。
+    var form=editor.closest('form,[role="form"]');
+    var box=null;
+    for(var node=editor.parentElement;node&&node!==document.body&&!node.matches('main,[role="main"]');node=node.parentElement){
+      if(node.querySelector('button,[role="button"]')){
+        var style=getComputedStyle(node);
+        if(parseFloat(style.borderBottomLeftRadius)>0||parseFloat(style.borderBottomRightRadius)>0||
+          parseFloat(style.borderBottomWidth)>0){box=node;break;}
+      }
+      if(node===form)break;
+    }
+    box=box||form;
+    if(!box)continue;
+    bottom=Math.max(bottom,rect.bottom,box.getBoundingClientRect().bottom);
+    var controls=box.querySelectorAll('button,[role="button"]');
     for(var j=0;j<controls.length;j++){
       var button=controls[j].getBoundingClientRect();
-      if(button.width>0&&button.height>0&&button.bottom>0&&button.top<window.innerHeight)bottom=Math.max(bottom,button.bottom);
+      if(button.width>0&&button.height>0)bottom=Math.max(bottom,button.bottom);
     }
   }
   var result={url:String(location.href),width:window.innerWidth,viewWidth:window.__otViewportWidth||0,

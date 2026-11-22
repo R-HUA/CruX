@@ -232,7 +232,7 @@ insetState.overlaysWeb=()=>false;assert.equal(topInset.call(insetState),0);
     assert.equal(canRefresh.call(page),false,url);assert.equal(pullRatio.call(page),0,url);
     page.refreshing=true;refresh.call(page);assert.equal(page.refreshing,false);assert.equal(reloads,0);
     page.grokBottomGap=-1;
-    assert.equal(page.overlaysWeb(),false);assert.equal(bottomPadding.call(page),0,'未测量时不整段抬高');
+    assert.equal(page.overlaysWeb(),false);assert.equal(bottomPadding.call(page),82,'测到外缘前先保护整块输入区');
     assert.deepEqual(Array.from(page.webSafeAreaEdges()),[],'测量前后保持相同的网页安全区边界');
     report(60);assert.equal(bottomPadding.call(page),22,'网页已有 60vp，仅补足 22vp');
     assert.deepEqual(Array.from(page.webSafeAreaEdges()),[]);
@@ -266,7 +266,7 @@ insetState.overlaysWeb=()=>false;assert.equal(topInset.call(insetState),0);
   assert.equal((mainSource.match(/\.expandSafeArea\(\[SafeAreaType.SYSTEM\], this.webSafeAreaEdges\(\)\)/g)||[]).length,3,
     'Web、刷新容器与内容区使用一致的扩展边界');
 
-  // 用实际注入脚本读取布局，表单自己的 padding 不应当作输入控件边界。
+  // 按钮完全可见时，带内边距的输入框外缘仍可能落入底栏。
   page.navigation.currentUrl='https://x.com/i/grok';page.grokBottomGap=-1;
   let ownGap=60,viewportHeight=800,ready=true,reports=0;
   const scale=980/400;
@@ -275,17 +275,20 @@ insetState.overlaysWeb=()=>false;assert.equal(topInset.call(insetState),0);
     otNative:{onGrokLayout(payload){reports++;page.receiveGrokLayout(payload);}}};
   const controlRect=offset=>({width:100,height:40,top:window.innerHeight-(ownGap+offset+40)*scale,
     bottom:window.innerHeight-(ownGap+offset)*scale});
-  const form={querySelectorAll:()=>[{getBoundingClientRect:()=>controlRect(0)}]};
-  const editor={closest:selector=>selector==='form'?form:null,getBoundingClientRect:()=>controlRect(20)};
+  const button={getBoundingClientRect:()=>controlRect(12)};
+  const frame={matches:()=>false,querySelector:()=>button,querySelectorAll:()=>[button],
+    getBoundingClientRect:()=>controlRect(0)};
+  const editor={parentElement:frame,closest:()=>null,getBoundingClientRect:()=>controlRect(20)};
   const layoutContext={window,location:{pathname:'/i/grok',href:page.navigation.currentUrl},
+    getComputedStyle:()=>({borderBottomLeftRadius:'16px'}),
     document:{querySelectorAll:()=>ready?[editor]:[],documentElement:{style:{setProperty(){}}}}};
   const measure=()=>vm.runInNewContext(scripts.GROK_LAYOUT_SCRIPT+'(true)',layoutContext);
-  measure();assert.equal(page.webBottomPadding(),22,'输入框与更低的发送按钮均避开底栏');
+  measure();assert.equal(page.webBottomPadding(),22,'补到外壳下沿，而非高出 12vp 的按钮下沿');
   measure();assert.equal(page.webBottomPadding(),22);assert.equal(reports,1,'视口缩小后不重复累计补偿');
   viewportHeight=480;ownGap=100;measure();assert.equal(page.webBottomPadding(),0,'短屏且网页已有足够空隙时不抬高');
   ownGap=0;measure();assert.equal(page.webBottomPadding(),82);
   ownGap=60;measure();assert.equal(page.webBottomPadding(),22);
-  ready=false;measure();assert.equal(page.webBottomPadding(),0);
+  ready=false;measure();assert.equal(page.webBottomPadding(),82,'网页替换输入组件期间保留底栏空间');
   ready=true;measure();assert.equal(page.webBottomPadding(),22,'输入区后挂载时更新尺寸');
   page.grokBottomGap=-1;window.__otApplyTop=measure;
   vm.runInNewContext(scripts.chromeInsetsScript(0,0,400),layoutContext);

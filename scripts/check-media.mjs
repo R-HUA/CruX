@@ -185,6 +185,7 @@ const makeViewerPage=()=>{
     navigation:{navigationGeneration:0,currentUrl:postUrl},webUrl:()=>page.navigation.currentUrl,
     webCanGoBack:()=>true,toast:message=>page.toasts.push(message),flushRenderRecovery(){},finishFirstLoad(){},
     documentStarted(){page.documentLoading=true;},
+    insetSyncs:[],syncChromeInsets(){page.insetSyncs.push(page.imageViewerOpen);},
     composer:{openQuote:(...args)=>page.quotes.push(args)},
     serverLiked:true,serverReady:true,startedStatus:'pending'});
   page.navigation.loadDocument=async url=>{
@@ -281,6 +282,7 @@ viewerPage=makeViewerPage();viewerPage.imageOrigin=origin;viewerPage.imageNaviga
 await viewerPage.viewImagePost();viewerPage.imageViewerChanged();await settle();
 assert.equal(viewerPage.imageViewerOpen,false);assert.equal(viewerPage.backs,0,'查看原帖保留当前帖子');
 assert.equal(viewerPage.imageOrigin,undefined);
+assert.deepEqual(viewerPage.insetSyncs,[false],'查看原帖关闭图片层后必须重新同步网页留白');
 
 assert.match(mainSource,/javaScriptOnDocumentStart\(\[\{ script:[^\n]*MEDIA_ACTION_RESPONSE_SCRIPT/);
 const png = Uint8Array.from([137,80,78,71,13,10,26,10,1,2,3,4]).buffer;

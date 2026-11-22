@@ -223,7 +223,7 @@ struct MainTabs {
   @State webColorMode: ThemeColorMode = ThemeColorMode.SYSTEM;
   @State pageBackground: string = '';
   @State webWidth: number = 0;
-  // 未测量时保持网页原有布局，收到实际空隙后仅补不足部分。
+  // 输入框外缘可测后，再释放网页自身已有的底部空隙。
   @State grokBottomGap: number = -1;
   private lastScrollY: number = 0;
   private scrollDistance: number = 0;
@@ -1275,7 +1275,7 @@ struct MainTabs {
     if (this.settingsOpen || this.imageViewerOpen || this.overlaysWeb()) { return 0; }
     const height: number = this.bottomChromeHeight();
     if (routeIndexForUrl(this.navigation.currentUrl) !== 5) { return height; }
-    return this.grokBottomGap < 0 ? 0 : Math.max(0, height - this.grokBottomGap);
+    return Math.max(0, height - Math.max(0, this.grokBottomGap));
   }
 
   /** 测量与补足保持同一边界，避免安全区扩展反复改变网页空隙。 */
@@ -3027,6 +3027,8 @@ struct MainTabs {
         this.restoreImageOrigin(origin, this.imagePost.postUrl, session, generation);
       }
       this.imageNavigation = -1;
+      // 图片层隐藏了原生标题栏，关闭后需恢复网页对应的避让高度。
+      this.syncChromeInsets();
       setTimeout(() => this.flushRenderRecovery(), 0);
     }
   }
