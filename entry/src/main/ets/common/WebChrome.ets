@@ -1,4 +1,5 @@
 import { RESERVED_ROOTS, SECONDARY_PATH_PATTERN, PROFILE_PATH_PATTERN } from './WebConfig';
+import { HOME_WATERFALL_CSS, HOME_WATERFALL_SCRIPT } from './HomeWaterfall';
 
 // OpenTwit-Web runs the real x.com web app inside a native HarmonyOS shell.
 // 原生只替代已支持业务页面的导航和编辑入口，其余页面保留网页界面。
@@ -326,10 +327,11 @@ export const GROK_LAYOUT_SCRIPT: string = `(function(active){
 })`;
 
 /** 原生控件和网页去重共用路由判定，不以账号元素是否存在决定界面。 */
-export function chromeScript(nativeNavigation: boolean, nativeHeader: boolean, url: string): string {
+export function chromeScript(nativeNavigation: boolean, nativeHeader: boolean, url: string, waterfall: boolean = true): string {
   return '(function(nav,header,url){try{' +
     'var routeKey=' + CHROME_ROUTE_KEY + ';' +
     'var clipPull=' + PULL_CLIP_SCRIPT + ';' +
+    'var waterfall=' + waterfall + ';' +
     'if(routeKey(url)===routeKey(location.href)){' +
     'window.__otNativeNavigation=nav;window.__otNativeHeader=header;window.__otChromeUrl=url;}' +
     'var css=document.getElementById(\'ot-hidenav\');' +
@@ -350,7 +352,11 @@ export function chromeScript(nativeNavigation: boolean, nativeHeader: boolean, u
     'if(window.__otNativeHeader){rules+=' + JSON.stringify(HEADER_CSS) + ';' +
     'if(/^\\/(?:[a-z0-9_]{1,15}|i\\/web)\\/status\\/\\d+$/i.test(p))rules+=' + JSON.stringify(REPLY_CSS) + ';' +
     'if(p==="/home")rules+=' + JSON.stringify(HOME_TABS_CSS) + ';}}' +
+    'var flow=waterfall&&active&&p==="/home";' +
+    'if(flow){rules+=' + JSON.stringify(HOME_WATERFALL_CSS) + ';' +
+    'if(!window.__otFlow)window.__otFlow=' + HOME_WATERFALL_SCRIPT + ';}' +
     'if(css.textContent!==rules)css.textContent=rules;' +
+    'if(window.__otFlow)window.__otFlow.update(flow,!waterfall||auth);' +
     'if(!auth){' + PROFILE_MEDIA_SCRIPT + ';}' + WEB_MODAL_SCRIPT + ';' +
     'if(window.__otAuth!==Boolean(auth)){' +
     'window.__otAuth=Boolean(auth);' +
@@ -401,8 +407,9 @@ export function chromeScript(nativeNavigation: boolean, nativeHeader: boolean, u
     'window.__otPass=function(){window.__otPend=0;try{' +
     'window.__otApplyTop&&window.__otApplyTop();' +
     '}catch(e){}};' +
-    'window.__otObserveOptions={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["src","srcset","style","href","aria-label","aria-selected","aria-expanded","aria-hidden","hidden"]};' +
-    'window.__otObs=new MutationObserver(function(){' +
+    'window.__otObserveOptions={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["src","srcset","poster","style","href","aria-label","aria-selected","aria-expanded","aria-hidden","hidden"]};' +
+    'window.__otObs=new MutationObserver(function(records){' +
+    'if(window.__otFlow&&records&&records.some(function(r){return r.type!=="attributes"||r.attributeName!=="style";}))window.__otFlow.schedule();' +
     WEB_MODAL_SCRIPT + ';' +
     // 进入首页或替换加载占位时，裁剪先于下一帧；其余修饰仍合并到节流回调。
     'if(location.pathname.replace(/\\/$/,"").toLowerCase()==="/home"&&!document.querySelector(' +

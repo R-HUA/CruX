@@ -7,7 +7,10 @@ function load(name, exports) {
   const path = new URL('../entry/src/main/ets/common/' + name + '.ets', import.meta.url);
   const source = readFileSync(path, 'utf8').replace(/^import .*;\r?\n/gm, '');
   const js = stripTypeScriptTypes(source).replace(/^export /gm, '');
-  const context = name === 'WebChrome' ? load('WebConfig', ['RESERVED_ROOTS','SECONDARY_PATH_PATTERN','PROFILE_PATH_PATTERN']) : {};
+  const context = name === 'WebChrome' ? {
+    ...load('WebConfig', ['RESERVED_ROOTS','SECONDARY_PATH_PATTERN','PROFILE_PATH_PATTERN']),
+    ...load('HomeWaterfall', ['HOME_WATERFALL_CSS','HOME_WATERFALL_SCRIPT'])
+  } : {};
   return vm.runInNewContext(js + ';({' + exports.join(',') + '})', context);
 }
 const routes = load('WebConfig', ['routeIndexForUrl', 'profileHandleForUrl','usesNativeNavigation','usesNativeHeader','isTabRootPath','isPostDetailUrl','isSecondaryUrl','TWITTER_BOOKMARKS']);
@@ -805,7 +808,8 @@ let cssWrites=0, cssText='', authVisible=false;
 const style={get textContent(){return cssText;},set textContent(value){cssText=value;cssWrites++;}};
 const location={pathname:'/home',href:'https://x.com/home'};
 let chromeNotifications=0,observedOptions,notificationCount,chromeMutation,chromePass;
-const chromeContext={window:{location,addEventListener(){},otNative:{onUrlChange(){chromeNotifications++;}}},location,
+let flowFrame;
+const chromeContext={requestAnimationFrame(fn){flowFrame=fn;return 1;},cancelAnimationFrame(){flowFrame=null;},window:{location,addEventListener(){},otNative:{onUrlChange(){chromeNotifications++;}}},location,
   history:{pushState(){},replaceState(){}},
   document:{documentElement:{},getElementById:()=>style,
     querySelector:()=>authVisible?{}:null,
@@ -815,6 +819,12 @@ const chromeContext={window:{location,addEventListener(){},otNative:{onUrlChange
   setTimeout(callback){chromePass=callback;return 1;},clearTimeout(){}};
 vm.runInNewContext(scripts.chromeScript(true,true,location.href),chromeContext);
 assert.match(cssText,/TopNavBar/);assert.match(cssText,/FloatingActionButtons_Tweet_Button/);
+assert.match(cssText,/crux-card/);
+flowFrame();
+vm.runInNewContext(scripts.chromeScript(true,true,location.href,false),chromeContext);
+assert.doesNotMatch(cssText,/crux-card/,'关闭瀑布流后恢复网页列表');
+assert.match(cssText,/TopNavBar/,'切换布局不影响原生导航');
+vm.runInNewContext(scripts.chromeScript(true,true,location.href,true),chromeContext);
 const initialWrites=cssWrites;
 chromeContext.window.__otApplyTop();assert.equal(cssWrites,initialWrites);
 assert.ok(observedOptions.attributeFilter.includes('aria-label'));
@@ -832,6 +842,7 @@ authVisible=true;chromeContext.window.__otApplyTop();assert.equal(cssText,'');
 authVisible=false;location.pathname='/alice/status/123';location.href='https://x.com/alice/status/123';
 chromeContext.history.pushState();
 assert.doesNotMatch(cssText,/display:none/);
+assert.doesNotMatch(cssText,/crux-card/);
 vm.runInNewContext(scripts.chromeScript(true,true,'https://x.com/home'),chromeContext);
 assert.doesNotMatch(cssText,/display:none/);
 vm.runInNewContext(scripts.chromeFlagScript(true,true,'https://x.com/home'),chromeContext);
@@ -1022,7 +1033,7 @@ chromeContext.window.__otPass();assert.equal(chromeNotifications,beforeAvatar+1)
 chromeContext.document.querySelectorAll=()=>[];
 assert.equal(observedOptions.attributes,true);
 assert.equal(observedOptions.characterData,true);
-assert.deepEqual(Array.from(observedOptions.attributeFilter),['src','srcset','style','href','aria-label','aria-selected','aria-expanded','aria-hidden','hidden']);
+assert.deepEqual(Array.from(observedOptions.attributeFilter),['src','srcset','poster','style','href','aria-label','aria-selected','aria-expanded','aria-hidden','hidden']);
 avatarContext.location.pathname='/alice';
 avatarContext.document.querySelectorAll=selector=>selector==='a[href]'?
   [{getAttribute:()=>'/alice/photo',...avatarRoot(ownAvatar)},
@@ -1325,6 +1336,14 @@ assert.equal(notices,badgeFailureNotices+1);
 failedSave=false;await client.setAppearance('show_notification_badge',false);
 assert.equal(client.showNotificationBadge,false);
 await readBadge.call(restarted,prefs);assert.equal(restarted.showNotificationBadge,false,'重启保留关闭设置');
+const readLayout=vm.runInNewContext(stripTypeScriptTypes('(async function(prefs){'+
+  mainSource.match(/this\.homeWaterfall = await prefs\.get\('home_waterfall',[^;]+;/)[0]+'})'));
+await readLayout.call(restarted,prefs);assert.equal(restarted.homeWaterfall,true,'未设置时默认瀑布流');
+client.webControllerReady=true;client.webUrl=()=>location.href;
+client.applyPageChrome=url=>{client.layoutApplied=[url,client.homeWaterfall];};
+await client.setAppearance('home_waterfall',false);
+assert.deepEqual(client.layoutApplied,[location.href,false]);
+await readLayout.call(restarted,prefs);assert.equal(restarted.homeWaterfall,false,'重启后使用已选布局');
 const tabBinding=mainSource.match(/NativeBottomBar\(\{([\s\S]*?)\}\)/)[1];
 const badgeBindings=Object.fromEntries(['notifications','messages','wide'].map(key=>[key,
   new Function('return '+tabBinding.match(new RegExp(key+': ([^,\\n]+)'))[1])]));

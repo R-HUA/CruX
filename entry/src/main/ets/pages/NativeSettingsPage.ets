@@ -18,6 +18,7 @@ export struct NativeSettingsPage {
   @Prop fontScale: number = 100;
   @Prop floating: boolean = true;
   @Prop autoHide: boolean = true;
+  @Prop homeWaterfall: boolean = true;
   @Prop originalImages: boolean = true;
   @Prop showNotificationBadge: boolean = true;
   @Prop enabledTabs: number[] = [0, 1, 2, 3, 4];
@@ -298,6 +299,22 @@ export struct NativeSettingsPage {
     ListItemGroup({ style: ListItemGroupStyle.CARD }) {
       this.themeRow()
       this.materialRow()
+      ListItem({ style: ListItemStyle.CARD }) {
+        Row({ space: S12 }) {
+          Text($r('app.string.settings_home_layout')).fontSize(16).layoutWeight(1)
+            .fontColor($r('sys.color.ohos_id_color_text_primary'))
+          Select([{ value: $r('app.string.settings_waterfall') }, { value: $r('app.string.settings_original_list') }])
+            .selected(this.homeWaterfall ? 0 : 1)
+            .value(this.homeWaterfall ? $r('app.string.settings_waterfall') : $r('app.string.settings_original_list'))
+            .font({ size: 14 }).fontColor($r('sys.color.ohos_id_color_text_secondary'))
+            .selectedOptionFont({ size: 14 }).optionFont({ size: 14 })
+            .backgroundColor(Color.Transparent).backgroundBlurStyle(BlurStyle.NONE)
+            .shadow({ radius: 0, color: Color.Transparent })
+            .borderWidth(0).borderRadius(0).padding(0).menuAlign(MenuAlignType.END)
+            .onSelect((index: number) => { this.onToggle('home_waterfall', index === 0); })
+        }.width('100%').constraintSize({ minHeight: 52 })
+        .padding({ left: S16, right: S16, top: 4, bottom: 4 })
+      }.height(undefined)
       ListItem({ style: ListItemStyle.CARD }) {
         Column({ space: S12 }) {
           Row() {

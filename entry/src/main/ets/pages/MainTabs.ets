@@ -185,6 +185,7 @@ struct MainTabs {
   private settingsWebRoot: string = '';
   @State themeMode: string = 'system';
   @State fontScale: number = 100;
+  @State homeWaterfall: boolean = true;
   @State originalImages: boolean = true;
   @State showNotificationBadge: boolean = true;
   @State enabledTabs: number[] = DEFAULT_TABS.slice();
@@ -431,6 +432,7 @@ struct MainTabs {
           this.themeMode === 'light' ? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT : ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
         this.fontScale = await prefs.get('font_scale', 100) as number;
         ctx.getApplicationContext().setFontSizeScale(this.fontScale / 100);
+        this.homeWaterfall = await prefs.get('home_waterfall', true) as boolean;
         this.originalImages = await prefs.get('original_images', true) as boolean;
         this.showNotificationBadge = await prefs.get('show_notification_badge', true) as boolean;
         this.enabledTabs = JSON.parse(await prefs.get('enabled_tabs', JSON.stringify(DEFAULT_TABS)) as string) as number[];
@@ -943,7 +945,7 @@ struct MainTabs {
     NativeSettingsPage({ page: $settingsPage, scroller: this.settingsScroller, handle: this.account.ownHandle, displayName: this.account.accountName,
       bio: this.account.accountBio, avatar: this.account.avatarPath, accountError: this.account.accountError,
       themeMode: this.themeMode, materialLevel: this.materialLevel, fontScale: this.fontScale, floating: this.floatingBar, autoHide: this.autoHideBar,
-      originalImages: this.originalImages, showNotificationBadge: this.showNotificationBadge,
+      homeWaterfall: this.homeWaterfall, originalImages: this.originalImages, showNotificationBadge: this.showNotificationBadge,
       enabledTabs: this.enabledTabs, tabOrder: this.tabOrder, customUa: this.customUa,
       desktop: this.desktopMode, desktopLocked: deviceInfo.deviceType === '2in1', rawWeb: this.rawWeb,
       topOffset: this.topInset + HEADER_HEIGHT, bottomOffset: this.bottomChromeHeight(),
@@ -1542,6 +1544,10 @@ struct MainTabs {
       await this.putPreference(key, value);
       if (key === FLOATING_BAR_KEY) { this.floatingBar = value; }
       if (key === AUTO_HIDE_BAR_KEY) { this.autoHideBar = value; }
+      if (key === 'home_waterfall') {
+        this.homeWaterfall = value;
+        if (this.webControllerReady) { this.applyPageChrome(this.webUrl()); }
+      }
       if (key === 'original_images') { this.originalImages = value; }
       if (key === 'show_notification_badge') { this.showNotificationBadge = value; }
       if (key === DESKTOP_MODE_KEY) {
@@ -1653,7 +1659,7 @@ struct MainTabs {
         hilog.error(DOMAIN, TAG, 'event=appearance_apply_failed error=%{public}s', error.message);
         this.toast($r('app.string.operation_failed'));
       });
-      this.webScript(chromeScript(navigation, usesNativeHeader(url), url))
+      this.webScript(chromeScript(navigation, usesNativeHeader(url), url, this.homeWaterfall))
         .then((raw: string) => this.logChromeResult('apply', raw))
         .catch((err: Error) => {
           hilog.warn(DOMAIN, TAG, 'event=chrome_injection_failed source=apply code=%{public}d',
