@@ -809,7 +809,7 @@ const style={get textContent(){return cssText;},set textContent(value){cssText=v
 const location={pathname:'/home',href:'https://x.com/home'};
 let chromeNotifications=0,observedOptions,notificationCount,chromeMutation,chromePass;
 let flowFrame;
-const chromeContext={requestAnimationFrame(fn){flowFrame=fn;return 1;},cancelAnimationFrame(){flowFrame=null;},window:{location,addEventListener(){},otNative:{onUrlChange(){chromeNotifications++;}}},location,
+const chromeContext={requestAnimationFrame(fn){flowFrame=fn;return 1;},cancelAnimationFrame(){flowFrame=null;},window:{location,addEventListener(){},removeEventListener(){},otNative:{onUrlChange(){chromeNotifications++;}}},location,
   history:{pushState(){},replaceState(){}},
   document:{documentElement:{},getElementById:()=>style,
     querySelector:()=>authVisible?{}:null,
@@ -914,7 +914,7 @@ chromeContext.history.pushState();assert.doesNotMatch(cssText,/--ot-top-inset|--
   const handlers=new Map(),timers=new Map(),scrolls=[];
   const touchLocation={pathname:'/home',href:'https://x.com/home'};let timerId=0;
   const touchContext={...chromeContext,location:touchLocation,history:{pushState(){},replaceState(){}},
-    window:{location:touchLocation,scrollY:0,addEventListener(){},scrollTo(x,y){scrolls.push([x,y]);this.scrollY=y;}},
+    window:{location:touchLocation,scrollY:0,addEventListener(){},removeEventListener(){},scrollTo(x,y){scrolls.push([x,y]);this.scrollY=y;}},
     document:{...chromeContext.document,documentElement:{},addEventListener(type,callback){handlers.set(type,callback);}},
     MutationObserver:class{observe(){}disconnect(){}},
     setTimeout(callback){timers.set(++timerId,callback);return timerId;},clearTimeout(id){timers.delete(id);}};
